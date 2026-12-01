@@ -1,8 +1,75 @@
 when:
-  - event: [push, pull_request]
+  event:
+    - push
+    - pull_request
+    - tag
+    - manual
 
 steps:
-  build:
-    image: gcr.io/kaniko-project/executor:v1.23.2-debug
-    commands:
-      - /kaniko/executor --context dir:///woodpecker/src --dockerfile /woodpecker/src/Containerfile --no-push
+  - name: scan-filesystem
+    image: woodpeckerci/plugin-trivy
+    settings:
+      exit-code: 1
+      severity: HIGH,CRITICAL
+      skip-dirs: node_modules,.git
+      dir: .
+
+  - name: generate-tags
+    image: ghcr.io/dvjn/woodpecker-docker-tags-plugin
+    settings:
+      tags: |
+        raw --value latest
+        raw --value 0.0.${CI_PIPELINE_NUMBER}
+        semver --format {{major}}
+        semver --format {{major}}.{{minor}}
+        semver --format {{version}}
+        sha
+      tags_file: .tags
+    when:
+      branch: main
+      event:
+        - push
+        - tag
+        - manual
+
+  - name: docker-build
+    image: woodpeckerci/plugin-docker-buildx
+    settings:
+      registry: https://registry.lajas.tech/v2/
+      repo: registry.lajas.tech/homelab-documentation
+      dockerfile: Containerfile
+      tags_file: .tags
+      platforms: linux/amd64,linux/arm64/v8
+      username:
+        from_secret: registry_username
+      password:
+        from_secret: registry_token
+    when:
+      branch: main
+      event:
+        - push
+        - tag
+        - manual
+    depends_on:
+      - generate-tags
+      - scan-filesystem
+
+  - name: scan-image
+    image: woodpeckerci/plugin-trivy
+    settings:
+      exit-code: 0
+      severity: HIGH,CRITICAL
+      image-ref: registry.lajas.tech/homelab-documentation:latest
+      registry-name: registry.lajas.tech
+      registry-username:
+        from_secret: registry_username
+      registry-password:
+        from_secret: registry_token
+    when:
+      branch: main
+      event:
+        - push
+        - tag
+        - manual
+    depends_on:
+      - docker-build
