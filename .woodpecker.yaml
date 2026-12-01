@@ -5,4 +5,4 @@ steps:
   build:
     image: gcr.io/kaniko-project/executor:v1.23.2-debug
     commands:
-      - /kaniko/executor --context dir://${CI_WORKSPACE} --dockerfile ${CI_WORKSPACE}/Containerfile --no-push
+      - /kaniko/executor --context dir:///woodpecker/src --dockerfile /woodpecker/src/Containerfile --no-push
