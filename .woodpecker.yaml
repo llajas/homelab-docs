@@ -1,19 +1,8 @@
 when:
   - event: [push, pull_request]
 
-services:
-  - name: docker
-    image: docker:27-dind
-    privileged: true
-    environment:
-      DOCKER_TLS_CERTDIR: ""
-
 steps:
   build:
-    image: docker:27-cli
-    environment:
-      DOCKER_HOST: tcp://docker:2375
-      DOCKER_TLS_CERTDIR: ""
+    image: gcr.io/kaniko-project/executor:v1.23.2-debug
     commands:
-      - docker version
-      - docker build --pull --file Containerfile --tag homelab-docs:${CI_COMMIT_SHA} .
+      - /kaniko/executor --context dir://${CI_WORKSPACE} --dockerfile ${CI_WORKSPACE}/Containerfile --no-push
